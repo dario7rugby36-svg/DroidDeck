@@ -24,6 +24,14 @@ java_dir="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents
 [[ -x "$java_dir/bin/java" ]] || java_dir="${HOME}/.local/share/mise/installs/java/temurin-17"
 [[ "$java_dir" == */homebrew/* ]] && echo "using homebrew java path: $java_dir"
 [[ "$java_dir" == */mise/* ]] && echo "using mise java path: $java_dir"
+release_asset() {
+    local repo=$1 tag=$2 asset=$3 out=$4
+    curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "${out}" \
+        "https://github.com/${repo}/releases/download/${tag}/${asset}" \
+        || gh release download "${tag}" -R "${repo}" -p "${asset}" -O "${out}" --clobber
+}
+export -f release_asset
+
 requested_image=${DROIDDECK_BUILD_IMAGE:-}
 . "${repo_root}/tools/docker_platform.sh"
 image_name=${DROIDDECK_BUILD_IMAGE}
@@ -301,7 +309,7 @@ else
     if [[ -f "${repo_root}/tools/gamescope/release.env" ]]; then
         . "${repo_root}/tools/gamescope/release.env"
         gamescope_archive=$(cached "${GAMESCOPE_SHA256}" gamescope.tzst \
-            bash -c 'gh release download "$0" -R "$1" -p gamescope.tzst -O "$out"' "${GAMESCOPE_TAG}" "${GAMESCOPE_REPO:-${github_repo}}")
+            bash -c 'release_asset "$1" "$0" gamescope.tzst "$out"' "${GAMESCOPE_TAG}" "${GAMESCOPE_REPO:-${github_repo}}")
         zstd -dc "${gamescope_archive}" | tar -xf - -C "${linuxfs_dir}"
         test -f "${linuxfs_dir}/usr/local/bin/gamescope"
     fi
@@ -323,7 +331,7 @@ else
     if [[ -f "${repo_root}/tools/droiddeck-esync/release.env" ]]; then
         . "${repo_root}/tools/droiddeck-esync/release.env"
         sync_archive=$(cached "${SYNC_BUNDLE_SHA256}" "${SYNC_BUNDLE_ASSET}" \
-            bash -c 'gh release download "$0" -R "$2" -p "$1" -O "$out"' "${SYNC_BUNDLE_TAG}" "${SYNC_BUNDLE_ASSET}" "${SYNC_BUNDLE_REPO}")
+            bash -c 'release_asset "$2" "$0" "$1" "$out"' "${SYNC_BUNDLE_TAG}" "${SYNC_BUNDLE_ASSET}" "${SYNC_BUNDLE_REPO}")
         rm -rf "${sync_assets}"
         mkdir -p "${sync_assets}"
         zstd -dc "${sync_archive}" | tar -xf - -C "${sync_assets}"
@@ -424,7 +432,7 @@ if [[ -f "${repo_root}/tools/droiddeck-esync/release.env" ]]; then
     # Packs revoked after a bundle was published are dropped from local and CI-prepared bundles alike.
     . "${repo_root}/tools/droiddeck-esync/release.env"
     sync_index=$(mktemp)
-    gh release download "${SYNC_BUNDLE_TAG}" -R "${SYNC_BUNDLE_REPO}" -p index.json -O "${sync_index}" --clobber
+    release_asset "${SYNC_BUNDLE_REPO}" "${SYNC_BUNDLE_TAG}" index.json "${sync_index}"
     revoked=$(python3 -c 'import json, sys; print(" ".join(p["id"] for p in json.load(open(sys.argv[1]))["packs"] if p.get("revoked") is True))' "${sync_index}")
     for id in ${revoked}; do
         if [[ -e "${sync_assets}/packs/${id}.tzst" ]]; then
