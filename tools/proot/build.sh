@@ -21,14 +21,22 @@ if [[ ! -x "$CC" ]]; then
   exit 1
 fi
 WORK=$(mktemp -d)
+CACHE=${DROIDDECK_BUILD_CACHE:-"${HOME}/.cache/droiddeck-build"}
 trap 'rm -rf "$WORK"' EXIT
 fetch() {
-  local name=$1 primary=$2 sha=$3 url fetched=0
+  local name=$1 primary=$2 sha=$3 url fetched=0 kept
   shift 3
+  kept="$CACHE/$sha-$name"
+  if printf '%s  %s\n' "$sha" "$kept" | shasum -a 256 -c - >/dev/null 2>&1; then
+    cp "$kept" "$WORK/$name"
+    fetched=1
+  fi
   for url in "$primary" "$@"; do
+    [[ $fetched == 0 ]] || break
     if curl -fsSL --connect-timeout 15 --max-time 90 --retry 3 --retry-all-errors --retry-max-time 120 -o "$WORK/$name" "$url" &&
         printf '%s  %s\n' "$sha" "$WORK/$name" | shasum -a 256 -c -; then
       fetched=1
+      mkdir -p "$CACHE" && cp "$WORK/$name" "$kept"
       break
     fi
   done
