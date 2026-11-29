@@ -427,29 +427,33 @@ class OnScreenLayoutTest {
     }
 
     @Test fun aWidePortraitScreenKeepsTheSticksWithinThumbReachAndRoomForAWideGame() {
-        SessionPrefs.setSteamController(context, SessionPrefs.CONTROLLER_NONE)
         val (w, h) = (750 * density).toInt() to (832 * density).toInt()
-        val placed = OnScreenLayout.elements(context, gamepad(), w, h, Rect()).filter { it.id.startsWith("legacy:") }
         val reach = 240 * density
-        fun centre(control: InputControl) = placed.single { it.control == control }.let { (it.x + it.width / 2f) * w }
-        assertTrue(centre(InputControl.LS) <= reach)
-        assertTrue(centre(InputControl.LEFT) <= reach)
-        assertTrue(centre(InputControl.RS) >= w - reach)
-        assertTrue(centre(InputControl.A) >= w - reach)
-        val controls = placed.filterNot { it.control in shortcuts }
-        assertTrue(controls.minOf { it.y * h } >= w * 9f / 16f - 1f)
-        assertInside(placed, w, h)
+        for (kit in listOf(SessionPrefs.CONTROLLER_DECK, SessionPrefs.CONTROLLER_XBOX360)) {
+            SessionPrefs.setSteamController(context, kit)
+            val placed = OnScreenLayout.elements(context, gamepad(), w, h, Rect()).filter { it.id.startsWith("legacy:") }
+            fun centre(control: InputControl) = placed.single { it.control == control }.let { (it.x + it.width / 2f) * w }
+            assertTrue(kit, centre(InputControl.LS) <= reach)
+            assertTrue(kit, centre(InputControl.LEFT) <= reach)
+            assertTrue(kit, centre(InputControl.RS) >= w - reach)
+            assertTrue(kit, centre(InputControl.A) >= w - reach)
+            val controls = placed.filterNot { it.control in shortcuts }
+            assertTrue(kit, controls.minOf { it.y * h } >= w * 9f / 16f - 1f)
+            assertInside(placed, w, h)
+        }
     }
 
     @Test fun theUnfoldedPanelKeepsTheSticksNearTheEdges() {
-        SessionPrefs.setSteamController(context, SessionPrefs.CONTROLLER_NONE)
         val (w, h) = (832 * density).toInt() to (280 * density).toInt()
-        val placed = OnScreenLayout.elements(context, gamepad(), w, h, Rect(), dock = OnScreenLayout.Dock(false, false))
         val reach = 240 * density
-        fun centre(control: InputControl) = placed.single { it.id == "legacy:${control.id}" }.let { (it.x + it.width / 2f) * w }
-        assertTrue(centre(InputControl.LS) <= reach)
-        assertTrue(centre(InputControl.RS) >= w - reach)
-        assertInside(placed, w, h)
+        for (kit in listOf(SessionPrefs.CONTROLLER_DECK, SessionPrefs.CONTROLLER_XBOX360)) {
+            SessionPrefs.setSteamController(context, kit)
+            val placed = OnScreenLayout.elements(context, gamepad(), w, h, Rect(), dock = OnScreenLayout.Dock(false, false))
+            fun centre(control: InputControl) = placed.single { it.id == "legacy:${control.id}" }.let { (it.x + it.width / 2f) * w }
+            assertTrue(kit, centre(InputControl.LS) <= reach)
+            assertTrue(kit, centre(InputControl.RS) >= w - reach)
+            assertInside(placed, w, h)
+        }
     }
 
     @Test fun controlsEditedInPortraitKeepTheirPlacesInThePanelBelowTheGame() {
