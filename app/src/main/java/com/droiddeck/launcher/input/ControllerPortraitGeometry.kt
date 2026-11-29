@@ -14,9 +14,11 @@ internal class ControllerPortraitGeometry(
         elements: List<InputSurfaceElement>, kit: PadKit, docked: Boolean, scale: Float,
         rearButtons: Boolean, trackpads: Boolean,
     ): List<InputSurfaceElement> {
-        val w = width - safe.left - safe.right
+        val fullW = width - safe.left - safe.right
         val h = height - safe.top - safe.bottom
-        if (w <= 0 || h <= 0) return elements
+        if (fullW <= 0 || h <= 0) return elements
+        val w = min(fullW, MAX_CLUSTER_DP * density)
+        val shift = fullW - w
         val presented = elements.toMutableList()
         val buttons = mutableMapOf<String, Box>()
         val rear = presented.filter { it.control in REAR && isStock(it) }
@@ -28,9 +30,12 @@ internal class ControllerPortraitGeometry(
                 addOptional(presented, InputControl.RIGHT_PAD)
             }
         }
-        fun put(control: InputControl, box: Box) { buttons["legacy:${control.id}"] = box }
+        fun put(control: InputControl, box: Box) {
+            buttons["legacy:${control.id}"] = if (box.cx > safe.left + w / 2f) box.copy(cx = box.cx + shift) else box
+        }
         val reserve = if (docked) 0f else min(60f * density, h * .15f)
-        val panel = if (docked) h else min(minOf(h * .60f, w * 1.15f, PANEL_DP * density) * scale, h - reserve)
+        val roomForGame = (h - reserve - fullW * 9f / 16f).coerceAtLeast(MIN_PANEL_DP * density)
+        val panel = if (docked) h else min(minOf(h * .60f, w * 1.15f, PANEL_DP * density, roomForGame) * scale, h - reserve)
         val top = height - safe.bottom - reserve - panel
         val unit = min(density, min(w / 275f, panel / 300f))
         val pad = 8f * unit
@@ -94,8 +99,8 @@ internal class ControllerPortraitGeometry(
         if (!docked) {
             val ids = listOf(KEYBOARD, "legacy:guide", "legacy:select", "legacy:start", "legacy:qam")
                 .filter { id -> presented.any { it.id == id } }
-            val inset = min(52f * density, w * .17f)
-            val rowWidth = (w - inset - pad - gap * (ids.size - 1)) / ids.size.coerceAtLeast(1)
+            val inset = min(52f * density, fullW * .17f)
+            val rowWidth = (fullW - inset - pad - gap * (ids.size - 1)) / ids.size.coerceAtLeast(1)
             val rowHeight = min(reserve * .8f, 44f * unit)
             ids.forEachIndexed { i, id ->
                 val center = safe.left + inset + rowWidth / 2f + i * (rowWidth + gap)
@@ -122,6 +127,8 @@ internal class ControllerPortraitGeometry(
     private companion object {
         const val KEYBOARD = "builtin:keyboard"
         const val PANEL_DP = 504f
+        const val MIN_PANEL_DP = 300f
+        const val MAX_CLUSTER_DP = 480f
         val REAR = listOf(InputControl.L4, InputControl.L5, InputControl.R5, InputControl.R4)
     }
 }
